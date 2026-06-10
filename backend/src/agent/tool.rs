@@ -169,3 +169,114 @@ pub fn execute_tools(response: &str, work_dir: &Path) -> Vec<FileChange> {
 
     changes
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+
+    #[test]
+    fn test_detect_language() {
+        assert_eq!(detect_language("main.rs"), "rust");
+        assert_eq!(detect_language("app.ts"), "typescript");
+        assert_eq!(detect_language("index.vue"), "vue");
+        assert_eq!(detect_language("style.css"), "css");
+        assert_eq!(detect_language("unknown.xyz"), "xyz");
+    }
+
+    #[test]
+    fn test_resolve_path_rejects_traversal() {
+        let work_dir = Path::new("/tmp/test-work");
+        assert!(resolve_path(work_dir, "../etc/passwd").is_none());
+        assert!(resolve_path(work_dir, "/etc/passwd").is_none());
+        assert!(resolve_path(work_dir, "foo/../../bar").is_none());
+    }
+
+    #[test]
+    fn test_resolve_path_allows_normal() {
+        let work_dir = Path::new("/tmp/test-work");
+        assert!(resolve_path(work_dir, "src/main.rs").is_some());
+        assert!(resolve_path(work_dir, "a/b/c.txt").is_some());
+    }
+
+    #[test]
+    fn test_compute_diff() {
+        let diff = compute_diff("old line\n", "new line\n");
+        assert!(diff.contains("-"));
+        assert!(diff.contains("+"));
+        assert!(diff.contains("old"));
+        assert!(diff.contains("new"));
+    }
+
+    #[test]
+    fn test_execute_tools_write_new_file() {
+        let tmp = std::env::temp_dir().join("bincode_test_write_new");
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(&tmp).unwrap();
+
+        let response = r#"{"tool": "write_file", "path": "hello.txt", "content": "Hello, World!\n"}"#;
+        let changes = execute_tools(response, &tmp);
+
+        assert_eq!(changes.len(), 1);
+        assert!(matches!(changes[0].status, FileChangeStatus::Added));
+        assert_eq!(changes[0].path, "hello.txt");
+        assert!(changes[0].diff.contains("+"));
+        assert!(fs::read_to_string(tmp.join("hello.txt")).unwrap().contains("Hello"));
+
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn test_execute_tools_overwrite_file() {
+        let tmp = std::env::temp_dir().join("bincode_test_overwrite");
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(&tmp).unwrap();
+        fs::write(tmp.join("test.txt"), "old content\n").unwrap();
+
+        let response = r#"{"tool": "write_file", "path": "test.txt", "content": "new content\n"}"#;
+        let changes = execute_tools(response, &tmp);
+
+        assert_eq!(changes.len(), 1);
+        assert!(matches!(changes[0].status, FileChangeStatus::Modified));
+        assert!(changes[0].diff.contains("-"));
+        assert!(changes[0].diff.contains("+"));
+        assert!(fs::read_to_string(tmp.join("test.txt")).unwrap().contains("new"));
+
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn test_execute_tools_delete_file() {
+        let tmp = std::env::temp_dir().join("bincode_test_delete");
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(&tmp).unwrap();
+        fs::write(tmp.join("to_delete.txt"), "content\n").unwrap();
+
+        let response = r#"{"tool": "delete_file", "path": "to_delete.txt"}"#;
+        let changes = execute_tools(response, &tmp);
+
+        assert_eq!(changes.len(), 1);
+        assert!(matches!(changes[0].status, FileChangeStatus::Removed));
+        assert!(!tmp.join("to_delete.txt").exists());
+
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn test_execute_tools_ignores_non_tool_json() {
+        let tmp = std::env::temp_dir().join("bincode_test_ignore");
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(&tmp).unwrap();
+
+        let response = r#"Here is some text.
+{"some": "random", "json": "here"}
+{"tool": "write_file", "path": "real.txt", "content": "real\n"}
+More text."#;
+        let changes = execute_tools(response, &tmp);
+
+        assert_eq!(changes.len(), 1);
+        assert_eq!(changes[0].path, "real.txt");
+
+        let _ = fs::remove_dir_all(&tmp);
+    }
+}
