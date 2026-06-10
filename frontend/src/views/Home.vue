@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import type { ChatMessage } from '@/types'
-import { streamChat } from '@/api'
+import { streamChat, type FileChange, type StreamEvent } from '@/api'
 import AppShell from '@/components/AppShell.vue'
 import ChatPanel from '@/components/ChatPanel.vue'
 import FilePanel from '@/components/FilePanel.vue'
@@ -12,13 +12,6 @@ const showFiles = ref(false)
 const activeFile = ref<string | null>(null)
 const streamingId = ref<string | null>(null)
 const streamingText = ref('')
-
-interface FileChange {
-  path: string
-  status: 'added' | 'modified' | 'removed'
-  diff: string
-  language: string
-}
 
 function handleSend(text: string) {
   const uId = Date.now().toString()
@@ -44,9 +37,19 @@ function handleSend(text: string) {
   ;(async () => {
     let accumulated = ''
     try {
-      for await (const chunk of streamChat(text)) {
-        streamingText.value += chunk
-        accumulated += chunk
+      for await (const event of streamChat(text)) {
+        if (event.type === 'text') {
+          streamingText.value += event.data
+          accumulated += event.data
+        } else if (event.type === 'file_change') {
+          files.value.push(event.data)
+          showFiles.value = true
+          if (!activeFile.value) {
+            activeFile.value = event.data.path
+          }
+        } else if (event.type === 'done') {
+          break
+        }
       }
     } catch (e) {
       const errMsg = `请求失败: ${(e as Error).message}`
@@ -64,35 +67,7 @@ function handleSend(text: string) {
 
     streamingId.value = null
     streamingText.value = ''
-
-    // Parse files from response if any code blocks mention file paths
-    parseFileChangesFromResponse(accumulated)
   })()
-}
-
-function parseFileChangesFromResponse(text: string) {
-  const codeBlockRegex = /```(\w+)(?:\s+(\S+))?\n([\s\S]*?)```/g
-  const changes: FileChange[] = []
-  let match
-  while ((match = codeBlockRegex.exec(text)) !== null) {
-    const lang = match[1]
-    const maybeFile = match[2]
-    const code = match[3]
-    if (maybeFile && maybeFile.includes('.')) {
-      changes.push({
-        path: maybeFile,
-        status: 'modified',
-        language: lang,
-        diff: code,
-      })
-    }
-  }
-
-  if (changes.length > 0) {
-    files.value = changes
-    activeFile.value = changes[0].path
-    showFiles.value = true
-  }
 }
 
 function handleButton(action: string) {
