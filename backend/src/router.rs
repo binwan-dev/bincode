@@ -1,3 +1,4 @@
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use axum::{Router, extract::FromRef, routing::{get, post}};
@@ -37,7 +38,12 @@ pub fn create_router() -> Router {
         ))
     };
 
-    let agent = Arc::new(CoreAgent::new(provider, cfg.system_prompt.clone(), config.clone()));
+    let agent = Arc::new(CoreAgent::new(
+        provider,
+        cfg.system_prompt.clone(),
+        config.clone(),
+        std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")),
+    ));
 
     let state = AppState { agent, config };
 

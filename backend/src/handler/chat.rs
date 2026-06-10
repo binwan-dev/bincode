@@ -51,9 +51,19 @@ pub async fn chat_stream(
             }
         }
 
-        let _ = tx.send(Ok(Event::default().data("[DONE]"))).await;
+        let changes = agent_clone.finalize_response(accumulated).await;
 
-        agent_clone.finalize_response(accumulated).await;
+        for change in changes {
+            let json = match serde_json::to_string(&change) {
+                Ok(j) => j,
+                Err(_) => continue,
+            };
+            let _ = tx
+                .send(Ok(Event::default().event("file_change").data(json)))
+                .await;
+        }
+
+        let _ = tx.send(Ok(Event::default().event("done"))).await;
     });
 
     Sse::new(ReceiverStream::new(rx))
