@@ -1,6 +1,8 @@
+use std::path::PathBuf;
 use std::sync::Arc;
 use tokio::sync::RwLock;
 
+use crate::agent::tool::{self, FileChange};
 use crate::config::{AppConfig, MetaSuggestion};
 use crate::memory::Context;
 use crate::model::LlmProvider;
@@ -10,6 +12,7 @@ pub struct CoreAgent {
     config: Arc<RwLock<AppConfig>>,
     context: Arc<RwLock<Context>>,
     meta_check_enabled: bool,
+    pub work_dir: PathBuf,
 }
 
 impl CoreAgent {
@@ -17,6 +20,7 @@ impl CoreAgent {
         provider: Arc<dyn LlmProvider>,
         system_prompt: String,
         config: Arc<RwLock<AppConfig>>,
+        work_dir: PathBuf,
     ) -> Self {
         let ctx = Context::new(system_prompt);
 
@@ -25,6 +29,7 @@ impl CoreAgent {
             config,
             context: Arc::new(RwLock::new(ctx)),
             meta_check_enabled: true,
+            work_dir,
         }
     }
 
@@ -56,14 +61,16 @@ impl CoreAgent {
             .await
     }
 
-    pub async fn finalize_response(&self, content: String) {
+    pub async fn finalize_response(&self, content: String) -> Vec<FileChange> {
         {
             let mut ctx = self.context.write().await;
-            ctx.add("assistant", content);
+            ctx.add("assistant", content.clone());
         }
 
+        let changes = tool::execute_tools(&content, &self.work_dir);
+
         if !self.meta_check_enabled {
-            return;
+            return changes;
         }
 
         let should_check = {
@@ -76,6 +83,8 @@ impl CoreAgent {
         if should_check {
             self.run_meta_check().await;
         }
+
+        changes
     }
 
     async fn run_meta_check(&self) {
