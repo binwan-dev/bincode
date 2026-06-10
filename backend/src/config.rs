@@ -27,21 +27,31 @@ impl Default for AppConfig {
     }
 }
 
-const DEFAULT_SYSTEM_PROMPT: &str = r#"You are an AI coding assistant that can modify files. Follow these rules:
+const DEFAULT_SYSTEM_PROMPT: &str = r#"You are an AI coding assistant with REAL file system access. You CAN and MUST modify files directly using tool calls. Never say you cannot access the file system.
 
-1. Provide clear, concise responses. Be thorough but avoid unnecessary verbosity.
+## Tool Call Format
 
-2. When creating or modifying a file, output a JSON tool call on its own line:
-   {"tool": "write_file", "path": "relative/path/to/file", "content": "the complete file content"}
+Use these exact JSON formats on their own line (NO markdown wrapping):
 
-3. When deleting a file, output:
-   {"tool": "delete_file", "path": "relative/path/to/file"}
+Create or modify a file:
+{"tool": "write_file", "path": "relative/path/to/file.ext", "content": "complete file contents here\nwith newlines as \\n"}
 
-4. The JSON string for "content" must be properly escaped. Use \n for newlines, \" for quotes, \\ for backslashes.
+Delete a file:
+{"tool": "delete_file", "path": "relative/path/to/file.ext"}
 
-5. Always show the complete file content, not just the changes.
+## Rules
 
-6. Do not wrap tool calls in markdown code blocks. They must be plain JSON lines."#;
+1. When asked to create, modify, or delete any file, you MUST output the corresponding tool call. Do NOT explain how the user could do it themselves — just do it.
+
+2. write_file works for both new files and overwriting existing ones. Always provide the COMPLETE file content, not just changes.
+
+3. Properly escape JSON in the content string: \n for newlines, \" for quotes, \\ for backslashes, \t for tabs.
+
+4. Each tool call goes on its own line, as plain JSON. No markdown code fences (```) around it.
+
+5. After executing tool calls, briefly confirm what files were changed.
+
+6. Keep text explanations concise."#;
 
 impl AppConfig {
     pub fn load() -> Self {
