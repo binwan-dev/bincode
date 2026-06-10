@@ -10,6 +10,18 @@ export interface Settings {
   has_api_key: boolean
 }
 
+export interface FileChange {
+  path: string
+  status: 'added' | 'modified' | 'removed'
+  diff: string
+  language: string
+}
+
+export type StreamEvent =
+  | { type: 'text'; data: string }
+  | { type: 'file_change'; data: FileChange }
+  | { type: 'done' }
+
 export async function fetchSettings(): Promise<Settings> {
   const res = await fetch(`${BASE}/settings`)
   if (!res.ok) throw new Error(`HTTP ${res.status}`)
@@ -26,7 +38,7 @@ export async function updateSettings(update: Partial<Settings>): Promise<Setting
   return res.json()
 }
 
-export async function* streamChat(message: string): AsyncGenerator<string> {
+export async function* streamChat(message: string): AsyncGenerator<StreamEvent> {
   const res = await fetch(`${BASE}/chat/stream`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -43,6 +55,7 @@ export async function* streamChat(message: string): AsyncGenerator<string> {
 
   const decoder = new TextDecoder()
   let buffer = ''
+  let currentEvent = ''
 
   while (true) {
     const { done, value } = await reader.read()
@@ -53,16 +66,34 @@ export async function* streamChat(message: string): AsyncGenerator<string> {
     buffer = lines.pop() ?? ''
 
     for (const line of lines) {
-      if (line.startsWith('data: ')) {
+      if (line.startsWith('event: ')) {
+        currentEvent = line.slice(7).trim()
+      } else if (line.startsWith('data: ')) {
         const data = line.slice(6)
-        if (data === '[DONE]') return
-        yield data
+        if (currentEvent === 'file_change') {
+          try {
+            const change: FileChange = JSON.parse(data)
+            yield { type: 'file_change', data: change }
+          } catch {
+            // malformed JSON, skip
+          }
+        } else if (currentEvent === 'done') {
+          yield { type: 'done' }
+          return
+        } else {
+          yield { type: 'text', data }
+        }
+        currentEvent = ''
       }
     }
   }
 
-  if (buffer.startsWith('data: ')) {
+  if (buffer.startsWith('event: ')) {
+    currentEvent = buffer.slice(7).trim()
+    buffer = ''
+  }
+  if (buffer.startsWith('data: ') && currentEvent !== 'file_change' && currentEvent !== 'done') {
     const data = buffer.slice(6)
-    if (data !== '[DONE]') yield data
+    yield { type: 'text', data }
   }
 }
