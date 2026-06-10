@@ -1,0 +1,88 @@
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,300;0,400;0,600;0,700;1,400&display=swap');
+
+:root {
+  --font-mono: 'JetBrains Mono', monospace;
+
+  --bg-root: #08080c;
+  --bg-surface: #111118;
+  --bg-elevated: #18181f;
+  --bg-hover: #1e1e27;
+  --bg-input: #0c0c14;
+
+  --border-subtle: #1c1c28;
+  --border-default: #252530;
+  --border-active: #3a3a48;
+
+  --accent: #00e676;
+  --accent-glow: rgba(0, 230, 118, 0.18);
+  --accent-dim: rgba(0, 230, 118, 0.08);
+
+  --warn: #ffab40;
+  --info: #64b5f6;
+  --error: #ef5350;
+
+  --text-primary: #e4e4ec;
+  --text-secondary: #888896;
+  --text-dim: #555566;
+  --text-inverse: #08080c;
+
+  --diff-added: rgba(0, 230, 118, 0.14);
+  --diff-removed: rgba(239, 83, 80, 0.14);
+  --diff-added-text: #00e676;
+  --diff-removed-text: #ef5350;
+
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 12px;
+  --space-lg: 16px;
+  --space-xl: 24px;
+  --space-2xl: 32px;
+  --space-3xl: 48px;
+
+  --shadow-glow: 0 0 12px rgba(0, 230, 118, 0.25);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body {
+  height: 100%;
+  overflow: hidden;
+}
+
+body {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.6;
+  background: var(--bg-root);
+  color: var(--text-primary);
+  -webkit-font-smoothing: antialiased;
+}
+
+#app {
+  height: 100%;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border-default);
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--border-active);
+}
