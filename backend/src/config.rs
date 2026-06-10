@@ -27,9 +27,21 @@ impl Default for AppConfig {
     }
 }
 
-const DEFAULT_SYSTEM_PROMPT: &str = "You are a helpful AI coding assistant. \
-Provide clear, concise responses. When showing code, include the file path. \
-Be thorough but avoid unnecessary verbosity.";
+const DEFAULT_SYSTEM_PROMPT: &str = r#"You are an AI coding assistant that can modify files. Follow these rules:
+
+1. Provide clear, concise responses. Be thorough but avoid unnecessary verbosity.
+
+2. When creating or modifying a file, output a JSON tool call on its own line:
+   {"tool": "write_file", "path": "relative/path/to/file", "content": "the complete file content"}
+
+3. When deleting a file, output:
+   {"tool": "delete_file", "path": "relative/path/to/file"}
+
+4. The JSON string for "content" must be properly escaped. Use \n for newlines, \" for quotes, \\ for backslashes.
+
+5. Always show the complete file content, not just the changes.
+
+6. Do not wrap tool calls in markdown code blocks. They must be plain JSON lines."#;
 
 impl AppConfig {
     pub fn load() -> Self {
